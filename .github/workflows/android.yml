@@ -1,0 +1,73 @@
+
+name: Build BSTY APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'PRLS-Android-Source.zip'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract project
+        run: unzip -q PRLS-Android-Source.zip -d source
+
+      - name: Fix Android app visibility
+        run: |
+          python3 - <<'PY'
+          p = "source/PRLS-Android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          s = s.replace(
+              '<package android:name="com.whatsapp"/>',
+              '''<package android:name="com.whatsapp"/>
+                  <package android:name="com.google.android.youtube"/>
+                  <package android:name="com.android.chrome"/>'''
+          )
+          open(p, "w").write(s)
+          PY
+
+      - name: Fix Java Kotlin version
+        run: |
+          python3 - <<'PY'
+          p = "source/PRLS-Android/app/build.gradle.kts"
+          s = open(p).read()
+          s = s.replace(
+              "android {",
+              """android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """,
+              1
+          )
+          open(p, "w").write(s)
+          PY
+
+      - name: Build APK
+        working-directory: source/PRLS-Android
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BSTY-APK
+          path: source/PRLS-Android/app/build/outputs/apk/debug/app-debug.apk
+          
