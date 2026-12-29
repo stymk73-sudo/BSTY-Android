@@ -30,6 +30,27 @@ jobs:
       - name: Extract project
         run: unzip -q PRLS-Android-Source.zip -d source
 
+      - name: Fix Java Kotlin version
+        run: |
+          python3 - <<'PY'
+          p = "source/PRLS-Android/app/build.gradle.kts"
+          s = open(p).read()
+          s = s.replace(
+              "android {",
+              """android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """,
+              1
+          )
+          open(p, "w").write(s)
+          PY
+
       - name: Build APK
         working-directory: source/PRLS-Android
         run: gradle assembleDebug
